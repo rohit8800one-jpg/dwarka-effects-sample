@@ -1,6 +1,7 @@
-/* Interactive effects — Dwarka Realtors sample (shared by index + listing pages).
+/* Interactive effects — shared by index + listing pages.
    Vanilla JS, no libraries, no external requests. All effects respect
-   prefers-reduced-motion and degrade gracefully on touch / old browsers. */
+   prefers-reduced-motion. Ripple, trail and follow-text also work on touch,
+   so they show on phones as well as desktops. */
 (function () {
   'use strict';
   var RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -67,7 +68,7 @@
 
   /* ---------- 3. FOLLOW TEXT (hero h1 only) ---------- */
   (function followText() {
-    if (RM || !FINE) return;
+    if (RM) return;
     var h1 = document.querySelector('.hero h1');
     if (!h1) return;
     var text = h1.textContent;
@@ -111,6 +112,12 @@
     }
     hero.addEventListener('mousemove', function (e) { queue(e.clientX, e.clientY); }, { passive: true });
     hero.addEventListener('mouseleave', function () { queue(-9999, -9999); });
+    /* touch: letters lean near the finger while dragging over the hero */
+    hero.addEventListener('touchmove', function (e) {
+      var t = e.touches[0];
+      if (t) queue(t.clientX, t.clientY);
+    }, { passive: true });
+    hero.addEventListener('touchend', function () { queue(-9999, -9999); }, { passive: true });
     if (DEMO) setTimeout(function () {
       var r = h1.getBoundingClientRect();
       queue(r.left + r.width * 0.3, r.top + r.height * 0.5);
@@ -120,7 +127,7 @@
 
   /* ---------- 4. PHOTO TRAIL (index only: hero + listings grid) ---------- */
   (function photoTrail() {
-    if (RM || !FINE) return;
+    if (RM) return;
     var zones = [];
     var hero = document.querySelector('.hero');
     var grid = document.querySelector('#listings .grid');
@@ -172,6 +179,18 @@
       if (!inZone(e)) return;
       lastT = now; lastX = e.clientX; lastY = e.clientY;
       spawn(e.clientX, e.clientY);
+    }, { passive: true });
+    /* touch: photo copies follow the finger while dragging over hero/listings */
+    document.addEventListener('touchmove', function (e) {
+      var t = e.touches[0];
+      if (!t) return;
+      var now = Date.now();
+      if (now - lastT < 90) return;
+      var dx = t.clientX - lastX, dy = t.clientY - lastY;
+      if (dx * dx + dy * dy < 1600) return;
+      if (!inZone({ clientX: t.clientX, clientY: t.clientY, target: t.target })) return;
+      lastT = now; lastX = t.clientX; lastY = t.clientY;
+      spawn(t.clientX, t.clientY);
     }, { passive: true });
     if (DEMO) setTimeout(function () {
       var r = (grid || hero).getBoundingClientRect();
